@@ -1,0 +1,57 @@
+stages:
+  - mirror
+  - deploy
+
+# ================================
+# 3️⃣ Deploy via FTP (main branch only)
+# ================================
+deploy_ftp:
+  stage: deploy
+  image: curlimages/curl:latest
+  tags:
+    - shared
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+  script:
+    - echo "🔹 Getting changed files..."
+    - |
+      CHANGED_FILES=$(git diff --name-only $CI_COMMIT_BEFORE_SHA $CI_COMMIT_SHA || git ls-files)
+      echo "$CHANGED_FILES"
+
+      for file in $CHANGED_FILES; do
+        if [[ "$file" == .git/* || "$file" == vendor/* || "$file" == node_modules/* || "$file" == ".env" ]]; then
+          continue
+        fi
+
+        DIR_PATH=$(dirname "$file" | sed 's|^\./||')
+        TARGET_DIR="ftp://$FTP_USER:$FTP_PASS@$FTP_HOST/$DIR_PATH"
+        TARGET_PATH="$TARGET_DIR/$(basename "$file")"
+
+        echo "🔹 Ensuring directory $DIR_PATH exists"
+        curl --ftp-pasv -s --ftp-create-dirs --ftp-method nocwd -Q "MKD $DIR_PATH" "ftp://$FTP_USER:$FTP_PASS@$FTP_HOST" || true
+
+        echo "🔹 Uploading $file"
+        curl -v --ftp-pasv --retry 3 --connect-timeout 30 -s -T "$file" "$TARGET_PATH" \
+          && echo "✅ Uploaded: $file" \
+          || echo "⚠️ Failed to upload: $file"
+      done
+
+# ================================
+# 3️⃣ Mirror code to Github (branch main)
+# ================================
+mirror_production_to_github:
+  stage: mirror
+  variables:
+    GIT_DEPTH: 0
+  script:
+    - git remote remove github || true
+    - git remote add github https://oauth2:${GITHUB_TOKEN}@github.com/Hummatech-Indonesia/api-vkes.git
+
+    # pastikan branch main ada
+    - git fetch origin main
+    - git checkout -B main origin/main
+
+    # push ke GitHub
+    - git push github main:main --force
+  only:
+    - main
