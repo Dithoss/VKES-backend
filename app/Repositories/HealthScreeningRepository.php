@@ -2,6 +2,7 @@
 
 namespace App\Repositories;
 
+use App\Helpers\QueryFilterHelper;
 use App\Models\HealthCheck;
 use App\Models\HealthScreening;
 use App\Models\Questionnaire;
@@ -22,26 +23,18 @@ class HealthScreeningRepository implements HealthScreeningRepositoryInterface
     {
         $this->model = $model;
     }
-
     protected function baseQuery(array $params = []): Builder
     {
-        $q = $this->model->newQuery();
+        $query = $this->model->newQuery();
+        $searchColumns = ['name', 'slug'];
 
-        $q->when(!empty($params['search']), function (Builder $query) use ($params) {
-            $s = trim((string) $params['search']);
-            $query->where(function ($qb) use ($s) {
-                $qb->where('name', 'like', "%{$s}%")
-                    ->orWhere('slug', 'like', "%{$s}%")
-                    ->orWhere('description', 'like', "%{$s}%");
-            });
-        });
+        QueryFilterHelper::applyFilters($query, $params, $searchColumns);
 
-
-        $q->when(!empty($params['created_from']) && !empty($params['created_to']), function (Builder $query) use ($params) {
+        if (!empty($params['created_from']) && !empty($params['created_to'])) {
             $query->whereBetween('created_at', [$params['created_from'], $params['created_to']]);
-        });
+        }
 
-        return $q;
+        return $query;
     }
 
     public function paginate(array $params, int $perPage = 15): LengthAwarePaginator
@@ -62,11 +55,11 @@ class HealthScreeningRepository implements HealthScreeningRepositoryInterface
                 }
             ]);
 
-        $sortBy = $params['sort_by'] ?? 'created_at';
-        $sortDir = $params['sort_dir'] ?? 'desc';
+        QueryFilterHelper::applySorting($query, $params, 'created_at', 'desc');
 
-        return $query->orderBy($sortBy, $sortDir)->paginate($perPage);
+        return $query->paginate($perPage);
     }
+
 
     public function paginateForLanding(array $params): LengthAwarePaginator
     {

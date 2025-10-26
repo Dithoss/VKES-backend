@@ -25,7 +25,11 @@ class CategoryController extends Controller
 public function index(Request $request): JsonResponse
 {
     try {
-        $params = $request->only(['per_page', 'page', 'search', 'sort_by', 'sort_dir']);
+        $params = $request->only([ 
+            'per_page', 'page', 'search', 'sort_by', 'sort_direction',
+            'letter', 'starts_with', 'name_length',
+            'include_trashed', 'only_trashed',
+            'date_from', 'date_to', 'date', 'month', 'year']);
         $result = $this->repo->getAll($params);
 
         $responseData = [

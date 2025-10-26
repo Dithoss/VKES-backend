@@ -118,6 +118,7 @@ Route::middleware(['enable.cors', 'throttle:api'])->group(function () {
 
             // Trainings
             Route::prefix('trainings')->group(function () {
+                Route::get('details/{id}', [TrainingController::class, 'details']);
                 Route::get('upcoming', [TrainingController::class, 'upcoming']);
                 Route::get('trash', [TrainingController::class, 'trash']);
                 Route::patch('{id}/restore', [TrainingController::class, 'restore']);

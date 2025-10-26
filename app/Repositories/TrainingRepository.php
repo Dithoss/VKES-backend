@@ -58,7 +58,7 @@ class TrainingRepository extends BaseRepository implements TrainingInterface
             ->when(!empty($keyword), function ($query) use ($keyword) {
                 $query->where(function ($q) use ($keyword) {
                     $q->where('name', 'like', "{$keyword}%")
-                    ->orWhere('description', 'like', "{$keyword}%");
+                        ->orWhere('description', 'like', "{$keyword}%");
                 });
             })
             ->orderBy('deleted_at', 'desc')
@@ -71,7 +71,7 @@ class TrainingRepository extends BaseRepository implements TrainingInterface
         return $training->forceDelete();
     }
 
-    public function search(?string $keyword, int $perPage = 15, ?string $startDate = null, ?string $endDate = null, string $sortBy = 'start_date',string $direction = 'desc')
+    public function search(?string $keyword, int $perPage = 15, ?string $startDate = null, ?string $endDate = null, string $sortBy = 'start_date', string $direction = 'desc')
     {
         $allowedSorts = ['name', 'created_at', 'start_date'];
         if (!in_array($sortBy, $allowedSorts)) {
@@ -84,19 +84,28 @@ class TrainingRepository extends BaseRepository implements TrainingInterface
             ->when(!empty($keyword), function ($query) use ($keyword) {
                 $query->where(function ($q) use ($keyword) {
                     $q->where('name', 'like', "%{$keyword}%")
-                    ->orWhere('description', 'like', "%{$keyword}%");
+                        ->orWhere('description', 'like', "%{$keyword}%");
                 });
             })
             ->when(!empty($startDate) && !empty($endDate), function ($query) use ($startDate, $endDate) {
-            $query->whereBetween('start_date', [$startDate, $endDate]);
+                $query->whereBetween('start_date', [$startDate, $endDate]);
             })
             ->when(!empty($startDate) && empty($endDate), function ($query) use ($startDate) {
-                $query->whereDate('start_date', '>=', $startDate);
+                $query->whereDate('start_date', '=', $startDate);
             })
             ->when(empty($startDate) && !empty($endDate), function ($query) use ($endDate) {
-                $query->whereDate('start_date', '<=', $endDate);
+                $query->whereDate('end_date', '=', $endDate);
             })
             ->orderBy($sortBy, $direction)
             ->paginate($perPage);
+    }
+
+    public function handleDetailStats(string $id)
+    {
+        $training = Training::with(['trainingRegisters' => function ($query) {
+            $query->whereNull('deleted_at');
+        }])->findOrFail($id);
+
+        return $training;
     }
 }

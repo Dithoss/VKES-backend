@@ -2,6 +2,7 @@
 
 namespace App\Repositories;
 
+use App\Helpers\QueryFilterHelper;
 use App\Helpers\UploadHelper;
 use App\Models\Article;
 use Illuminate\Database\Eloquent\Builder;
@@ -26,97 +27,39 @@ class ArticleRepository
      * @param  array<string,mixed>  $params
      * @return Builder
      */
-    protected function applyFilters(Builder $query, array $filters = []): Builder
+    protected function baseQuery(array $params = []): Builder
     {
-        if (isset($filters['published']) && $filters['published'] !== '') {
-            $val = filter_var($filters['published'], FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
-            $val = is_null($val) ? (int) $filters['published'] : (int) $val;
-            $query->where('published', $val);
+        $query = $this->model->newQuery()->with(['category', 'author']);
+        $searchColumns = ['title', 'description'];
+
+        QueryFilterHelper::applyFilters($query, $params, $searchColumns);
+
+        if (!empty($params['author_id'])) {
+            $query->where('user_id', $params['author_id']);
         }
 
-        if (!empty($filters['search'])) {
-            $search = $filters['search'];
-            $query->where(function ($q) use ($search) {
-                $q->where('title', 'like', "%{$search}%");
-            });
+        if (!empty($params['created_from']) && !empty($params['created_to'])) {
+            $query->whereBetween('created_at', [$params['created_from'], $params['created_to']]);
         }
 
-        if (!empty($filters['created_from'])) {
-            $query->whereDate('created_at', '>=', $filters['created_from']);
+        if (!empty($params['published_from']) && !empty($params['published_to'])) {
+            $query->whereBetween('published_at', [$params['published_from'], $params['published_to']]);
         }
 
-        if (!empty($filters['published_from'])) {
-            $query->whereDate('published_at', '>=', $filters['published_from']);
+        if (!empty($params['published_date'])) {
+            $query->whereDate('published_at', $params['published_date']);
         }
-
-        $allowedSorts = ['created_at', 'published_at', 'title'];
-        $sortBy = $filters['sort_by'] ?? 'created_at';
-        $sortDir = strtolower($filters['sort_dir'] ?? 'desc');
-
-        if (!in_array($sortBy, $allowedSorts)) {
-            $sortBy = 'created_at';
-        }
-        if (!in_array($sortDir, ['asc', 'desc'])) {
-            $sortDir = 'desc';
-        }
-
-        $query->orderBy($sortBy, $sortDir);
 
         return $query;
     }
 
-    protected function baseQuery(array $params = []): Builder
-    {
-        $q = $this->model->newQuery()->with(['category', 'author']);
-
-        $q->when(!empty($params['search']), function(Builder $query) use ($params) {
-            $s = trim((string) $params['search']);
-            $query->where(function($qb) use ($s) {
-                $qb->where('title', 'like', "%{$s}%")
-                ->orWhere('description', 'like', "%{$s}%");
-            });
-        });
-
-        $q->when(!empty($params['category_id']), function(Builder $query) use ($params) {
-            $query->where('category_id', $params['category_id']);
-        });
-
-        $q->when(!empty($params['author_id']), function(Builder $query) use ($params) {
-            $query->where('user_id', $params['author_id']);
-        });
-
-        $q->when(!empty($params['created_from']) && !empty($params['created_to']), function (Builder $query) use ($params) {
-            $query->whereBetween('created_at', [$params['created_from'], $params['created_to']]);
-        });
-
-        $q->when(array_key_exists('published', $params), function (Builder $query) use ($params) {
-            $published = $params['published'];
-            
-            if (is_string($published)) {
-                $published = filter_var($published, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
-            }
-            
-            if ($published !== null) {
-                $query->where('published', $published);
-            }
-        });
-
-        $q->when(!empty($params['published_from']) && !empty($params['published_to']), 
-            function (Builder $query) use ($params) {
-                $query->whereBetween('published_at', [$params['published_from'], $params['published_to']]);
-            }
-        );
-
-        return $q;
-    }
 
     public function getPublished(array $filters = []): LengthAwarePaginator
     {
         $filters['published'] = true;
         
         $query = $this->baseQuery($filters);
-        $query = $this->applyFilters($query, $filters);
-
+        QueryFilterHelper::applySorting($query, $filters, 'created_at', 'desc');
         $query->whereNotNull('published_at');
 
         $perPage = $filters['per_page'] ?? 10;
@@ -128,19 +71,42 @@ class ArticleRepository
         $filters['published'] = false;
         
         $query = $this->baseQuery($filters);
-        $query = $this->applyFilters($query, $filters);
+        
+        QueryFilterHelper::applySorting($query, $filters, 'created_at', 'desc');
 
         $perPage = $filters['per_page'] ?? 10;
         return $query->paginate($perPage);
     }
+
     public function paginate(array $filters = [])
     {
         $query = $this->baseQuery($filters);
-        $query = $this->applyFilters($query, $filters);
+        QueryFilterHelper::applySorting($query, $filters, 'created_at', 'desc');
+        QueryFilterHelper::applySorting($query, [], 'created_at', isset($filters['sort_dir']) ? $filters['sort_dir'] : 'desc');
 
         $perPage = $filters['per_page'] ?? 10;
         return $query->paginate($perPage);
     }
+    public function getAllArticles(array $filters = [], int $perPage = 10)
+    {
+        $query = $this->model->with(['category', 'author'])->newQuery();
+        $searchColumns = ['title', 'description'];
+
+        QueryFilterHelper::applyFilters($query, $filters, $searchColumns);
+        
+        if (isset($filters['category_id']) && !empty($filters['category_id'])) {
+            $query->where('category_id', $filters['category_id']);
+        }
+
+        if (isset($filters['author_id']) && !empty($filters['author_id'])) {
+            $query->where('user_id', $filters['author_id']);
+        }
+
+        QueryFilterHelper::applySorting($query, $filters, 'created_at', 'desc');
+
+        return $query->paginate($perPage);
+    }
+
 
 
     public function findPublishedBySlug(string $slug): Article
@@ -250,7 +216,7 @@ class ArticleRepository
     public function trash(array $filters = []): LengthAwarePaginator
     {
         $query = $this->model->newQuery()->onlyTrashed()->with(['category', 'author']);
-        $query = $this->applyFilters($query, $filters);
+        $query = QueryFilterHelper::applyFilters($query, $filters);
 
         $perPage = (int) Arr::get($filters, 'per_page', 15);
         return $query->paginate($perPage);

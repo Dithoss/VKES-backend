@@ -34,11 +34,14 @@ class ServiceController extends Controller
     {
         $filters = $request->only([
             'search',
-            'sort',
+            'sort_by',
+            'sort_direction',
             'published',
-            'created_from',
-            'published_from',
+            'date_from',
+            'date_to',
+            'published_at',
             'per_page',
+            'date',
         ]);
         try {
             $paginated = $this->serviceRepository->getWithFilters($filters);
@@ -177,16 +180,19 @@ class ServiceController extends Controller
 
     /**
      * Show trashed list
-    */
+     */
     public function trash(Request $request)
     {
         $filters = $request->only([
             'search',
-            'sort',
+            'sort_by',
+            'sort_direction',
             'published',
-            'created_from',
-            'published_from',
+            'date_from',
+            'date_to',
+            'published_at',
             'per_page',
+            'date',
         ]);
         try {
             $paginated = $this->serviceRepository->trashWithFilters($filters);

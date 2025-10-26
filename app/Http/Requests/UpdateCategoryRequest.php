@@ -12,7 +12,7 @@ class UpdateCategoryRequest extends FormRequest
         $id = $this->route('category') ?? $this->route('id');
 
         return [
-            'name' => ['sometimes','required','string','max:191', Rule::unique('categories','name')->ignore($id)],
+            'name' => 'sometimes','required','string','max:191',
             'description' => 'nullable|string',
         ];
     }

@@ -5,14 +5,15 @@ namespace App\Http\Controllers;
 use Illuminate\Http\Request;
 use App\Helpers\PaginateHelper;
 use App\Helpers\ResponseHelper;
-use App\Http\Handler\TrainingHandler;
-use App\Http\Requests\Training\StoreTrainingRequest;
-use App\Http\Requests\Training\UpdateTrainingRequest;
-use App\Resources\Training\TrainingResource;
-use App\Resources\Training\TrainingPaginateResource;
-use App\Repositories\TrainingRepository;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
+use App\Http\Handler\TrainingHandler;
+use App\Repositories\TrainingRepository;
+use App\Resources\Training\TrainingResource;
+use App\Http\Requests\Training\StoreTrainingRequest;
+use App\Resources\Training\TrainingPaginateResource;
+use App\Http\Requests\Training\UpdateTrainingRequest;
+use App\Resources\Training\TrainingDetailStatsResource;
 
 class TrainingController extends Controller
 {
@@ -135,6 +136,20 @@ class TrainingController extends Controller
             return ResponseHelper::success(
                 TrainingPaginateResource::make($upcomingTrainings, PaginateHelper::getPaginate($upcomingTrainings)),
                 pagination: true,
+            );
+        } catch (\Throwable $th) {
+            return ResponseHelper::error(message: $th->getMessage());
+        }
+    }
+
+    public function details(string $id)
+    {
+        try {
+            $details = $this->trainingRepository->handleDetailStats($id);
+
+            return ResponseHelper::success(
+                new TrainingDetailStatsResource($details),
+                "Detail training berhasil diambil"
             );
         } catch (\Throwable $th) {
             return ResponseHelper::error(message: $th->getMessage());

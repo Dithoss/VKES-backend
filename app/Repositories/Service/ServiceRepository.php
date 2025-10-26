@@ -2,15 +2,10 @@
 
 namespace App\Repositories\Service;
 
-use Carbon\Carbon;
 use App\Models\Service;
-use App\Traits\Filterable;
-use Illuminate\Support\Arr;
-use Illuminate\Support\Facades\DB;
+use App\Helpers\QueryFilterHelper;
 use App\Repositories\BaseRepository;
-use Illuminate\Database\Eloquent\Builder;
 use App\Interfaces\Service\ServiceInterface;
-use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 
 /**
@@ -21,7 +16,6 @@ use Illuminate\Contracts\Pagination\LengthAwarePaginator;
  */
 class ServiceRepository extends BaseRepository implements ServiceInterface
 {
-    use Filterable;
     /**
      * @param Service $model
      */
@@ -35,14 +29,14 @@ class ServiceRepository extends BaseRepository implements ServiceInterface
         return $this->model->orderBy('created_at', 'desc')->get();
     }
 
-    public function getWithFilters(array $filters = []): LengthAwarePaginator
+    public function getWithFilters(array $filters = [], int $perpage = 10): LengthAwarePaginator
     {
-        $query = $this->model->newQuery();
-        $query = $this->applyFilters($query, $filters);
-        $query->with('informations');
+        $query = $this->model->with('informations')->newQuery();
+        $searchColumns = ['title'];
+        QueryFilterHelper::applyFilters($query, $filters, $searchColumns);
+        QueryFilterHelper::applySorting($query, $filters);
 
-        $perPage = (int) Arr::get($filters, 'per_page', 15);
-        return $query->paginate($perPage);
+        return $query->paginate($perpage);
     }
 
     public function update(mixed $id, array $data): mixed
@@ -95,15 +89,16 @@ class ServiceRepository extends BaseRepository implements ServiceInterface
         $item->forceDelete();
     }
 
-    public function trashWithFilters(array $filters = []): LengthAwarePaginator
+    public function trashWithFilters(array $filters = [], int $perpage = 10): LengthAwarePaginator
     {
         $query = $this->model->newQuery()->onlyTrashed();
-        $query = $this->applyFilters($query, $filters);
         $query->with(['informations'  => function ($q) {
             $q->onlyTrashed();
         }]);
+        $searchColumns = ['title'];
+        QueryFilterHelper::applyFilters($query, $filters, $searchColumns);
+        QueryFilterHelper::applySorting($query, $filters);
 
-        $perPage = (int) Arr::get($filters, 'per_page', 15);
-        return $query->paginate($perPage);
-    }
+        return $query->paginate($perpage);
+    }   
 }

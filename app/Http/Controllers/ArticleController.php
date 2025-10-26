@@ -24,12 +24,13 @@ class ArticleController extends Controller
     public function index(Request $request): JsonResponse
     {
         try {
-            $params = $request->only([
-                'per_page', 'page', 'search', 'category_id', 'published', 'sort_by', 'sort_dir',
-                'author_id', 'created_from', 'created_to', 'published_from', 'published_to'
-            ]);
+        $params = $request->only([
+            'per_page', 'page', 'search', 'category_id', 'published', 'sort_by', 'sort_dir',
+            'author_id', 'created_from', 'created_to', 'published_from', 'published_to',
+            'date_from','date','date_to','published_date', 'month', 'year' 
+        ]);
 
-            $result = $this->repo->paginate($params);
+            $result = $this->repo->getAllArticles($params);
 
             $paginate = PaginateHelper::getPaginate($result);
 

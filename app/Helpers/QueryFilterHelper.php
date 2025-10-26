@@ -120,6 +120,11 @@ class QueryFilterHelper
             }
         }
 
+        // Filters by published date
+        if (!empty($filters['published_at'])) {
+            $query->whereDate('published_at', '=', $filters['published_at']);
+        }
+
         return $query;
     }
 
